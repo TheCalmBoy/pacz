@@ -83,6 +83,11 @@ fn move_into(src: &Path, dst: &Path) -> io::Result<()> {
                 output.sync_all()?;
                 drop(output);
                 fs::rename(&tmp, dst)?;
+                // Persist the directory entry, so a crash cannot leave the rename
+                // undone while the data blocks are already on disk.
+                if let Some(dir) = dst.parent() {
+                    fs::File::open(dir)?.sync_all()?;
+                }
                 fs::remove_file(src)
             })();
             if res.is_err() {

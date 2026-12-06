@@ -23,6 +23,10 @@
 #batch_max = 40
 #batch_min = 3
 #check_integrity = true
+# Integrity is aria2's own --check-integrity: with it off, aria2 ignores the
+# checksum in the input file and a corrupt download is moved into the cache
+# unverified. pacman still rejects it at install time, so nothing is installed
+# from a bad file -- but the cache briefly holds one.
 # Extra arguments for every aria2 run (whitespace-separated)
 #aria2_args =
 # Packages without a sha256 in the sync DB: let pacman fetch (and verify) them.

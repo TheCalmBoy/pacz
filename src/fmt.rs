@@ -1,5 +1,7 @@
 //! Human-readable sizes, parsing of aria2's size strings, ANSI stripping.
 
+use std::borrow::Cow;
+
 const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
 
 pub fn human(bytes: u64) -> String {
@@ -45,7 +47,11 @@ pub fn parse_size(s: &str) -> Option<u64> {
 }
 
 /// Removes ANSI CSI sequences (colors, cursor movement) from a line.
-pub fn strip_ansi(s: &str) -> String {
+/// Most aria2 lines are plain text, so no allocation happens for them.
+pub fn strip_ansi(s: &str) -> Cow<'_, str> {
+    if !s.contains('\x1b') {
+        return Cow::Borrowed(s);
+    }
     let mut out = String::with_capacity(s.len());
     let mut it = s.chars().peekable();
     while let Some(c) = it.next() {
@@ -63,7 +69,7 @@ pub fn strip_ansi(s: &str) -> String {
             }
         }
     }
-    out
+    Cow::Owned(out)
 }
 
 #[cfg(test)]
@@ -90,6 +96,19 @@ mod tests {
         assert_eq!(parse_size(""), None);
         assert_eq!(parse_size("5XB"), None);
     }
+    #[test]
+    fn plain_lines_are_borrowed() {
+        // The fast path must not build a String for every aria2 readout.
+        assert!(matches!(
+            strip_ansi("[#1 1B/9B(11%)]"),
+            std::borrow::Cow::Borrowed(_)
+        ));
+        assert!(matches!(
+            strip_ansi("\x1b[1;32mfoo\x1b[0m"),
+            std::borrow::Cow::Owned(_)
+        ));
+    }
+
     #[test]
     fn strips_colors() {
         assert_eq!(strip_ansi("\x1b[1;32mfoo\x1b[0m 1 -> 2"), "foo 1 -> 2");

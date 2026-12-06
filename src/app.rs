@@ -495,7 +495,7 @@ fn query(env: &Env, cli: &Cli) -> Result<Vec<Pkg>, String> {
     let stderr = String::from_utf8_lossy(&out.stderr);
     let mut has_error = false;
     for line in stderr.lines() {
-        let plain = strip_ansi(line);
+        let plain: &str = &strip_ansi(line);
         let t = plain.trim_start();
         if t.starts_with("error:") {
             has_error = true;
@@ -505,7 +505,7 @@ fn query(env: &Env, cli: &Cli) -> Result<Vec<Pkg>, String> {
     }
     if has_error || !out.status.success() {
         let mut msg = format!("pacman could not resolve the transaction ({})", out.status);
-        let text = strip_ansi(stderr.trim());
+        let text = strip_ansi(stderr.trim()).into_owned();
         if !text.is_empty() {
             msg.push('\n');
             msg.push_str(&text);
@@ -872,8 +872,10 @@ fn aur_step(env: &Env, cli: &Cli) -> bool {
             .collect();
         match select(env, "AUR updates", items) {
             None => {
+                // Declining the AUR step is not a failure: the repository upgrade
+                // already succeeded and paru was never run.
                 heading(env, "AUR updates skipped");
-                return false;
+                return true;
             }
             Some(ign) => merge(&mut ignore, ign),
         }
@@ -1062,6 +1064,21 @@ exit $rc
             "no second refresh"
         );
         assert_eq!(count(f.root.join("tmp")), 0);
+        let _ = fs::remove_dir_all(&f.root);
+    }
+
+    #[test]
+    fn sysroot_is_refused_before_pacman_runs() {
+        // pacz resolves its own cache/conf/staging paths, so a --sysroot
+        // transaction would download into the wrong root: refuse it (exit 2)
+        // with nothing executed at all.
+        let f = fixture("sysroot", &[]);
+        assert_eq!(run(&f, &["-Su", "--sysroot", "/mnt"]), 2);
+        assert!(
+            !f.root.join("pacman.log").exists(),
+            "no pacman process is started"
+        );
+        assert!(!f.root.join("aria2.log").exists());
         let _ = fs::remove_dir_all(&f.root);
     }
 

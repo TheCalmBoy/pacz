@@ -160,7 +160,9 @@ struct TaskMember {
 #[derive(Default)]
 pub struct Dashboard {
     rows: Mutex<BTreeMap<usize, Row>>,
-    task_members: Mutex<HashMap<usize, Vec<TaskMember>>>,
+    /// Shared per task, so a progress line copies one `Arc` instead of
+    /// deep-cloning the member list (progress arrives ~80x/s per task).
+    task_members: Mutex<HashMap<usize, Arc<Vec<TaskMember>>>>,
 }
 
 impl Dashboard {
@@ -188,7 +190,6 @@ impl Dashboard {
     where
         I: IntoIterator<Item = (String, String, u64)>,
     {
-        let mut task_members = self.task_members.lock().unwrap_or_else(|e| e.into_inner());
         let mut rows = self.lock();
         let mut row_id = rows.keys().next_back().map_or(0, |id| id.saturating_add(1));
         let mut members = Vec::new();
@@ -204,7 +205,10 @@ impl Dashboard {
             members.push(TaskMember { row_id, name, file });
             row_id = row_id.saturating_add(1);
         }
-        task_members.insert(task_id, members);
+        self.task_members
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(task_id, Arc::new(members));
     }
 
     pub fn set(&self, id: usize, state: RowState) {
@@ -223,13 +227,13 @@ impl Dashboard {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .get(&task_id)
-            .cloned();
+            .map(Arc::clone);
         let Some(members) = members else {
             self.finish(task_id, results.iter().all(|(_, result)| result.is_ok()));
             return;
         };
         let mut rows = self.lock();
-        for member in members {
+        for member in members.iter() {
             let ok = results
                 .iter()
                 .find(|(name, _)| name == &member.name)
@@ -246,7 +250,7 @@ impl Dashboard {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .get(&task_id)
-            .cloned();
+            .map(Arc::clone);
         let Some(members) = members else {
             self.set(
                 task_id,
@@ -261,7 +265,7 @@ impl Dashboard {
             return;
         };
         let mut rows = self.lock();
-        for member in members {
+        for member in members.iter() {
             let Some(p) = progress.file_progress(&member.file) else {
                 continue;
             };
