@@ -1,0 +1,5 @@
+go 2:1.27.5-1 44473135 go-2:1.27.5-1-x86_64.pkg.tar.zst extra https://fastly.mirror.pkgbuild.com/extra/os/x86_64/go-2:1.27.5-1-x86_64.pkg.tar.zst f05858fa5c272992ac1a86f46de60c0a1e6d936892d4b1d5295f05badf1dcacb
+vim-runtime 9.2.1453-1 8100089 vim-runtime-9.2.1453-1-x86_64.pkg.tar.zst extra https://fastly.mirror.pkgbuild.com/extra/os/x86_64/vim-runtime-9.2.1453-1-x86_64.pkg.tar.zst 167366b1e8d1d274c9cae9e5fb3e628d1601e7b50c9cd02bd224f7f5d8f17441
+bash 5.3.20-1 2001850 bash-5.3.20-1-x86_64.pkg.tar.zst core https://fastly.mirror.pkgbuild.com/core/os/x86_64/bash-5.3.20-1-x86_64.pkg.tar.zst 73a67dc509ed4a6dd64e4c7eca2895643f48083940f49431782ce78c4d4619e1
+gpm 1.20.7.r38.ge82d1a6-7 142211 gpm-1.20.7.r38.ge82d1a6-7-x86_64.pkg.tar.zst core https://fastly.mirror.pkgbuild.com/core/os/x86_64/gpm-1.20.7.r38.ge82d1a6-7-x86_64.pkg.tar.zst c13146ba90f58ad4b561ffb15ae7d667718acca7865eb752b83d1530f3e67689
+vim 9.2.1453-1 2668964 vim-9.2.1453-1-x86_64.pkg.tar.zst extra https://fastly.mirror.pkgbuild.com/extra/os/x86_64/vim-9.2.1453-1-x86_64.pkg.tar.zst b0a07d9404c49dfb70e412c9f60839339d0c975735db9021179ce3698dec25e5

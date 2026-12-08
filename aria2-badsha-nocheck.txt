@@ -1,0 +1,23 @@
+
+12/08 20:55:00 [NOTICE] Downloading 1 item(s)
+
+12/08 20:55:00 [ERROR] Checksum error detected. file=dl-bad1/sed-4.10-2-x86_64.pkg.tar.zst
+
+12/08 20:55:00 [NOTICE] Download GID#2ebcb2efd4f681f6 not complete: dl-bad1/sed-4.10-2-x86_64.pkg.tar.zst
+
+Download Results:
+gid   |stat|avg speed  |path/URI
+======+====+===========+=======================================================
+2ebcb2|ERR |    19MiB/s|dl-bad1/sed-4.10-2-x86_64.pkg.tar.zst
+
+Status Legend:
+(ERR):error occurred.
+
+aria2 will resume download if the transfer is restarted.
+If there are any errors, then see the log file. See '-l' option in help/man page for details.
+rc=32
+total 228
+drwxr-xr-x 2 root root   4096 Dec  8 20:55 .
+drwxrwxrwt 1 root root   4096 Dec  8 20:55 ..
+-rw-r--r-- 1 root root 220815 Dec  8 20:55 sed-4.10-2-x86_64.pkg.tar.zst
+-rw-r--r-- 1 root root     39 Dec  8 20:55 sed-4.10-2-x86_64.pkg.tar.zst.aria2

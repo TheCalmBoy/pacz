@@ -1,0 +1,44 @@
+
+12/08 20:55:01 [NOTICE] Downloading 1 item(s)
+ *** Download Progress Summary as of Tue Dec  8 20:55:02 2026 *** 
+===============================================================================
+[#2ab4eb 16KiB/42MiB(0%) CN:1 DL:15KiB ETA:45m16s]
+FILE: dl-int/go-2:1.27.5-1-x86_64.pkg.tar.zst
+-------------------------------------------------------------------------------
+
+[#2ab4eb 16KiB/42MiB(0%) CN:1 DL:15KiB ETA:45m16s]
+ *** Download Progress Summary as of Tue Dec  8 20:55:03 2026 *** 
+===============================================================================
+[#2ab4eb 208KiB/42MiB(0%) CN:1 DL:103KiB ETA:6m58s]
+FILE: dl-int/go-2:1.27.5-1-x86_64.pkg.tar.zst
+-------------------------------------------------------------------------------
+
+[#2ab4eb 208KiB/42MiB(0%) CN:1 DL:103KiB ETA:6m58s]
+ *** Download Progress Summary as of Tue Dec  8 20:55:05 2026 *** 
+===============================================================================
+[#2ab4eb 400KiB/42MiB(0%) CN:1 DL:104KiB ETA:6m53s]
+FILE: dl-int/go-2:1.27.5-1-x86_64.pkg.tar.zst
+-------------------------------------------------------------------------------
+
+[#2ab4eb 400KiB/42MiB(0%) CN:1 DL:104KiB ETA:6m53s]
+
+12/08 20:55:05 [NOTICE] Shutdown sequence commencing... Press Ctrl-C again for emergency shutdown.
+
+12/08 20:55:05 [NOTICE] Download GID#2ab4eb82001d2db9 not complete: dl-int/go-2:1.27.5-1-x86_64.pkg.tar.zst
+
+Download Results:
+gid   |stat|avg speed  |path/URI
+======+====+===========+=======================================================
+2ab4eb|INPR|   108KiB/s|dl-int/go-2:1.27.5-1-x86_64.pkg.tar.zst
+
+Status Legend:
+(INPR):download in-progress.
+
+aria2 will resume download if the transfer is restarted.
+If there are any errors, then see the log file. See '-l' option in help/man page for details.
+rc=124
+total 440
+drwxr-xr-x 2 root root   4096 Dec  8 20:55 .
+drwxrwxrwt 1 root root   4096 Dec  8 20:55 ..
+-rw-r--r-- 1 root root 436032 Dec  8 20:55 go-2:1.27.5-1-x86_64.pkg.tar.zst
+-rw-r--r-- 1 root root     64 Dec  8 20:55 go-2:1.27.5-1-x86_64.pkg.tar.zst.aria2
