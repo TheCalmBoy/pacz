@@ -19,18 +19,25 @@ jobs:
       # Cargo.toml declares rust-version = "1.74"; pin a leg to it so a
       # newer-standard-library method cannot silently raise the MSRV.
       - uses: dtolnay/rust-toolchain@1.74.0
-      - name: build, test, clippy (output saved)
+      - name: build, test, clippy on stable (output saved)
         shell: bash
         run: |
           mkdir -p "$RUNNER_TEMP/out"; O="$RUNNER_TEMP/out"
           set +e
+          rustup default stable >/dev/null 2>&1
           cargo build --all-targets --locked --color never > "$O/build.txt" 2>&1; echo "build=$?" >> "$O/status.txt"
           cargo test --locked --color never > "$O/test.txt" 2>&1; echo "test=$?" >> "$O/status.txt"
-          cargo +1.74.0 build --all-targets --locked --color never > "$O/build-msrv.txt" 2>&1; echo "build-msrv=$?" >> "$O/status.txt"
           cargo clippy --all-targets --locked --color never -- -D warnings > "$O/clippy.txt" 2>&1; echo "clippy=$?" >> "$O/status.txt"
-          rustc -V >> "$O/status.txt"; cargo -V >> "$O/status.txt"
+          cat "$O/status.txt"
+      - name: build, test, clippy on the pinned MSRV (output saved)
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"; O="$RUNNER_TEMP/out"
+          set +e
+          cargo +1.74.0 build --all-targets --locked --color never > "$O/build-msrv.txt" 2>&1; echo "build-msrv=$?" >> "$O/status.txt"
+          cargo +1.74.0 clippy --all-targets --locked --color never -- -D warnings > "$O/clippy-msrv.txt" 2>&1; echo "clippy-msrv=$?" >> "$O/status.txt"
+          rustc +1.74.0 -V >> "$O/status.txt"; cargo +1.74.0 -V >> "$O/status.txt"
           echo "commit=$GITHUB_SHA" >> "$O/status.txt"
-          cp Cargo.lock "$O/Cargo.lock"
           cat "$O/status.txt"
       - name: publish output to the ci-logs branch
         if: always()
@@ -42,10 +49,14 @@ jobs:
           git init -q -b ci-logs
           git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "ci output for $GITHUB_SHA"
-          git push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
+          # This branch is generated output that nothing depends on, and every run
+          # starts from an empty dir, so the new commit never descends from the old
+          # one. A plain push is therefore always a non-fast-forward and the job
+          # fails after the tests have already passed.
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
       - name: fail if any step failed
         shell: bash
-        run: "! grep -E '^(build|build-msrv|test|clippy)=[1-9]' \"$RUNNER_TEMP/out/status.txt\""
+        run: "! grep -E '^(build|build-msrv|test|clippy|clippy-msrv)=[1-9]' \"$RUNNER_TEMP/out/status.txt\""
 
   # Real pacman --print and stock aria2 output from an Arch container, as test fixtures.
   fixtures:
@@ -104,4 +115,6 @@ jobs:
           git init -q -b ci-fixtures
           git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "fixtures for $GITHUB_SHA"
-          git push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-fixtures
+          # Generated output, re-written every run: force instead of racing the
+          # previous runner's push.
+          git push -q --force "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-fixtures
