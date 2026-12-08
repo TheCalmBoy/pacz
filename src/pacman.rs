@@ -327,7 +327,9 @@ pub fn refresh_args(cli: &Cli, conf: &str) -> Result<Vec<String>, String> {
     let Op::Sync { refresh, .. } = cli.op else {
         return Err("not a sync operation".into());
     };
-    let mut a = vec![format!("-S{}", "y".repeat(refresh.clamp(1, 2) as usize))];
+    // `refresh` is 0 for a plain `-S` refresh request; -Syyy is meaningful
+    // (it forces even when the databases look current) and must be kept.
+    let mut a = vec![format!("-S{}", "y".repeat(refresh.max(1) as usize))];
     a.extend(without_flags(&cli.passthrough, &["--config"]));
     a.extend(["--config".to_string(), conf.to_string()]);
     if cli.noconfirm {
@@ -473,6 +475,11 @@ mod tests {
         ]);
         let r = refresh_args(&c, "/tmp/x.conf").unwrap();
         assert_eq!(r[0], "-Syy");
+        assert_eq!(
+            refresh_args(&cli(&["-Syyy"]), "/tmp/x.conf").unwrap()[0],
+            "-Syyy",
+            "triple refresh is passed through"
+        );
         assert!(r.windows(2).any(|w| w == ["--config", "/tmp/x.conf"]));
         assert!(!r.contains(&"/etc/pacman.conf".to_string()));
         assert!(

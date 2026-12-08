@@ -4,12 +4,11 @@ on:
     branches: [main]
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # pushes the ci-logs branch
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -17,6 +16,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
+      # Cargo.toml declares rust-version = "1.74"; pin a leg to it so a
+      # newer-standard-library method cannot silently raise the MSRV.
+      - uses: dtolnay/rust-toolchain@1.74.0
       - name: build, test, clippy (output saved)
         shell: bash
         run: |
@@ -24,6 +26,7 @@ jobs:
           set +e
           cargo build --all-targets --locked --color never > "$O/build.txt" 2>&1; echo "build=$?" >> "$O/status.txt"
           cargo test --locked --color never > "$O/test.txt" 2>&1; echo "test=$?" >> "$O/status.txt"
+          cargo +1.74.0 build --all-targets --locked --color never > "$O/build-msrv.txt" 2>&1; echo "build-msrv=$?" >> "$O/status.txt"
           cargo clippy --all-targets --locked --color never -- -D warnings > "$O/clippy.txt" 2>&1; echo "clippy=$?" >> "$O/status.txt"
           rustc -V >> "$O/status.txt"; cargo -V >> "$O/status.txt"
           echo "commit=$GITHUB_SHA" >> "$O/status.txt"
@@ -39,15 +42,17 @@ jobs:
           git init -q -b ci-logs
           git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "ci output for $GITHUB_SHA"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
+          git push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-logs
       - name: fail if any step failed
         shell: bash
-        run: "! grep -E '^(build|test|clippy)=[1-9]' \"$RUNNER_TEMP/out/status.txt\""
+        run: "! grep -E '^(build|build-msrv|test|clippy)=[1-9]' \"$RUNNER_TEMP/out/status.txt\""
 
   # Real pacman --print and stock aria2 output from an Arch container, as test fixtures.
   fixtures:
     runs-on: ubuntu-latest
     container: archlinux:latest
+    permissions:
+      contents: write # pushes the ci-fixtures branch
     steps:
       - name: capture
         shell: bash
@@ -99,4 +104,4 @@ jobs:
           git init -q -b ci-fixtures
           git add -A
           git -c user.name=ci -c user.email=ci@localhost commit -qm "fixtures for $GITHUB_SHA"
-          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-fixtures
+          git push -q "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-fixtures

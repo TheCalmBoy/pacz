@@ -2,7 +2,7 @@
 //! `app` for pipes, redirected input, and terminals where raw mode cannot be enabled.
 use crate::fmt::human;
 use crate::render::{self, fit, heading, paint};
-use crate::select::{Selector, Sort};
+use crate::select::{Item, Selector, Sort};
 use crate::sys;
 use std::io::{self, Write};
 
@@ -214,10 +214,6 @@ fn read_key() -> io::Result<Key> {
     })
 }
 
-fn visible_match_count(selector: &Selector) -> usize {
-    selector.view().len()
-}
-
 fn highlighted_name(name: &str, filter: &str, color: bool) -> String {
     let query = filter.to_ascii_lowercase();
     if query.is_empty() {
@@ -246,7 +242,13 @@ struct MenuState<'a> {
     color: bool,
 }
 
-fn render_menu(selector: &Selector, state: MenuState<'_>) -> Vec<String> {
+/// Renders one frame. `view` is the caller's single `Selector::view()` result, so a
+/// redraw sorts and lowercases the list once instead of three times.
+fn render_menu(
+    selector: &Selector,
+    view: &[(usize, &Item, bool)],
+    state: MenuState<'_>,
+) -> Vec<String> {
     let MenuState {
         title,
         selected,
@@ -259,7 +261,6 @@ fn render_menu(selector: &Selector, state: MenuState<'_>) -> Vec<String> {
     let width = width.saturating_sub(1).max(20);
     let height = height.max(6);
     let body_rows = height.saturating_sub(6).max(1);
-    let view = selector.view();
     let sort = match selector.sort {
         Sort::Size => "size, largest first",
         Sort::Name => "name",
@@ -309,10 +310,7 @@ fn render_menu(selector: &Selector, state: MenuState<'_>) -> Vec<String> {
     lines.push("─".repeat(width));
     let ignored = selector.ignored().len();
     let footer = if searching {
-        let prefix = format!(
-            " {} matches  ·  {ignored} ignored  ·  /",
-            visible_match_count(selector)
-        );
+        let prefix = format!(" {} matches  ·  {ignored} ignored  ·  /", view.len());
         let query_width = width.saturating_sub(prefix.chars().count() + 1);
         let query: String = selector.filter.chars().take(query_width).collect();
         format!("{prefix}{query}_")
@@ -331,7 +329,7 @@ fn render_menu(selector: &Selector, state: MenuState<'_>) -> Vec<String> {
             footer.push_str(&format!(
                 "  ·  Find: {}  ·  {} matches",
                 selector.filter,
-                visible_match_count(selector)
+                view.len()
             ));
         } else {
             footer.push_str("  ·  / to search  ·  c clear ignores  ·  mouse wheel scroll");
@@ -356,7 +354,10 @@ pub fn run(title: &str, selector: &mut Selector, color: bool) -> io::Result<Opti
         }
         let (width, height) = sys::term_size().unwrap_or((80, 24));
         let body_rows = height.saturating_sub(6).max(1);
-        let view_len = selector.view().len();
+        // One view per frame: sorting and lowercasing the list twice more per
+        // redraw (once for the length, once inside render_menu) is wasted work.
+        let view = selector.view();
+        let view_len = view.len();
         if view_len == 0 {
             selected = 0;
             offset = 0;
@@ -370,6 +371,7 @@ pub fn run(title: &str, selector: &mut Selector, color: bool) -> io::Result<Opti
         }
         let frame = render_menu(
             selector,
+            &view,
             MenuState {
                 title,
                 selected,
@@ -428,7 +430,7 @@ pub fn run(title: &str, selector: &mut Selector, color: bool) -> io::Result<Opti
             }
             Key::Escape => {}
             Key::Char(' ') => {
-                if let Some((rank, _, _)) = selector.view().get(selected) {
+                if let Some((rank, _, _)) = view.get(selected) {
                     selector.toggle_rank(*rank);
                 }
                 searching = false;
@@ -487,8 +489,10 @@ mod tests {
     fn menu_is_bounded_to_terminal_height_and_highlights_search() {
         let mut s = selector();
         s.set_filter("be".into());
+        let view = s.view();
         let lines = render_menu(
             &s,
+            &view,
             MenuState {
                 title: "Repository updates",
                 selected: 0,

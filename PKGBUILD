@@ -3,14 +3,13 @@ pkgname=pacz
 pkgver=0.3.1
 pkgrel=1
 pkgdesc='pacman wrapper with batched, mirror-aware parallel downloads via aria2-next'
-arch=('x86_64' 'aarch64')
+arch=('x86_64')  # release.yml and the README only ship x86_64
 url='https://github.com/TheCalmBoy/pacz'
-license=('unknown')
+license=('MIT')
 depends=('pacman' 'glibc' 'gcc-libs' 'aria2-next-bin')
 optdepends=('paru: AUR updates during -Su/-Syu')
 makedepends=('cargo')
 backup=('etc/pacz.conf')
-options=('!lto')
 
 prepare() {
   cd "$startdir"

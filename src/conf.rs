@@ -38,12 +38,15 @@ fn expand(url: &str, repo: &str, arch: &str) -> Option<String> {
     (url.starts_with("http://") || url.starts_with("https://")).then_some(url)
 }
 
-/// `read_include` maps an Include path (possibly a glob) to its contents (injected for tests).
+/// Maps an Include path (possibly a glob) to its contents. Injected so the
+/// parsers stay pure and unit-testable.
+pub type IncludeReader<'a> = &'a dyn Fn(&str) -> Option<String>;
+
 /// At most `max` distinct servers are kept per repo, in file order.
 pub fn parse_conf(
     text: &str,
     arch: &str,
-    read_include: &dyn Fn(&str) -> Option<String>,
+    read_include: IncludeReader<'_>,
     max: usize,
 ) -> Vec<Repo> {
     let mut repos: Vec<Repo> = Vec::new();
@@ -121,15 +124,30 @@ pub fn expansion_arch(o: &Options, native: &str) -> String {
 
 /// pacman.conf with every `XferCommand` line commented out, so the database refresh
 /// uses pacman's built-in downloader (its progress UI and signature handling).
-pub fn strip_xfer(text: &str) -> String {
+///
+/// `read_include` lets a mirrorlist deliver its own `XferCommand`, which would
+/// otherwise leak a custom downloader into the refresh. `None` means the caller
+/// has no resolver (pure copy of the text).
+pub fn strip_xfer(text: &str, read_include: Option<IncludeReader<'_>>) -> String {
     let mut out = String::with_capacity(text.len());
     for line in text.lines() {
         if matches!(key_value(line), Some(("XferCommand", _))) {
             out.push_str("# (XferCommand disabled by pacz for the database refresh)\n");
-        } else {
-            out.push_str(line);
-            out.push('\n');
+            continue;
         }
+        // Recurse: an Include'd file may itself set XferCommand, and that one is
+        // the common case on Arch (mirrorlist.d/custom.conf).
+        if let Some((_, path)) = key_value(line).filter(|(k, _)| *k == "Include") {
+            if let Some(ri) = read_include {
+                if let Some(body) = ri(path) {
+                    out.push_str(&strip_xfer(&body, Some(ri)));
+                    out.push('\n');
+                    continue;
+                }
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
     }
     out
 }
@@ -230,9 +248,35 @@ mod tests {
     fn xfer_command_is_disabled_and_rest_kept() {
         let s = strip_xfer(
             "[options]\nXferCommand = /usr/bin/curl -o %o %u\n#XferCommand = x\nHoldPkg = pacman\n",
+            None,
         );
         assert!(!s.lines().any(|l| l.starts_with("XferCommand")));
         assert!(s.contains("#XferCommand = x") && s.contains("HoldPkg = pacman"));
+    }
+
+    #[test]
+    fn xfer_command_delivered_by_an_include_is_also_disabled() {
+        let inc = |p: &str| {
+            p.contains("mirrorlist").then(|| {
+                "Server = https://a/$repo\nXferCommand = /usr/bin/wget -O %o %u\n".to_string()
+            })
+        };
+        let conf =
+            "[options]\nInclude = /etc/pacman.d/mirrorlist\n[core]\nServer = https://b/$repo\n";
+        let s = strip_xfer(conf, Some(&inc));
+        assert!(
+            !s.lines()
+                .any(|l| matches!(key_value(l), Some(("XferCommand", _)))),
+            "the mirrorlist's XferCommand must not survive: {s:?}"
+        );
+        assert!(
+            s.contains("Server = https://b/$repo"),
+            "repo rows kept: {s:?}"
+        );
+        assert!(
+            s.contains("Server = https://a/$repo"),
+            "mirrorlist servers kept: {s:?}"
+        );
     }
 
     #[test]

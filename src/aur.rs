@@ -13,7 +13,7 @@ pub struct AurUpdate {
 pub fn parse_qua(out: &str) -> Vec<AurUpdate> {
     out.lines()
         .filter_map(|l| {
-            let l = strip_ansi(l);
+            let l = &strip_ansi(l);
             if l.contains("[ignored]") {
                 return None;
             }

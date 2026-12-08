@@ -65,5 +65,4 @@ install step.
 
 ## License
 
-No license text was included in the source archive, so the PKGBUILD records the license
-as unknown. Choose and add the project's license before publishing a release.
+MIT. See [`LICENSE`](LICENSE).

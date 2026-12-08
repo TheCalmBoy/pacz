@@ -67,10 +67,15 @@ pub fn plan(pkgs: Vec<Pkg>, cfg: &PlanCfg) -> Plan {
         small.sort_by(|a, b| b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name)));
         for p in small {
             // Least-loaded batch that still has room: balances bytes across batches.
-            let i = (0..n)
+            // `n * batch_max >= small.len()` holds by construction, so the filter is
+            // never empty; fall back to the first batch instead of panicking if it is.
+            let Some(i) = (0..n)
                 .filter(|&i| batches[i].len() < batch_max)
                 .min_by_key(|&i| load[i])
-                .expect("capacity = n * batch_max >= small.len()");
+            else {
+                debug_assert!(false, "batch capacity exceeded");
+                continue;
+            };
             load[i] += p.size;
             batches[i].push(p);
         }

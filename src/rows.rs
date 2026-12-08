@@ -4,6 +4,11 @@
 /// name, version, download size, file name, repo, URL (`file://` when cached), sha256.
 pub const PRINT_FORMAT: &str = "%n %v %s %f %r %l %h";
 
+/// The literal token pacman prints in place of a sha256 it cannot compute
+/// (`%h` on pacman < 6.1, or an unknown field on a future pacman). A row
+/// carrying it must be treated exactly like one with no sha256, never as valid.
+const SHA_PLACEHOLDER: &str = "%h";
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Pkg {
     pub name: String,
@@ -24,7 +29,7 @@ impl Pkg {
 }
 
 fn valid_sha256(s: &str) -> bool {
-    s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
+    s != SHA_PLACEHOLDER && s.len() == 64 && s.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
 /// Tolerant: lines that are not package rows (warnings, blank lines, "there is nothing
@@ -157,6 +162,18 @@ mod tests {
         assert!(!p[0].is_cached());
         assert!(p[1].is_cached());
         assert_eq!(p[1].version, "1:8.0-1");
+    }
+
+    #[test]
+    fn pacman_placeholder_sha_is_not_a_sha() {
+        // pacman prints the literal `%h` for a sha256 it cannot compute. It
+        // must be reported as `no_sha`, never silently accepted as hex.
+        let p = parse_rows_checked(
+            "bash 5.3.20-1 2001850 bash.pkg.tar.zst core https://m/bash.pkg %h\n",
+        )
+        .unwrap();
+        assert_eq!(p.len(), 1);
+        assert_eq!(p[0].sha256, None, "%h must not pass as a sha256");
     }
 
     #[test]

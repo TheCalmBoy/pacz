@@ -99,7 +99,24 @@ fn default_staging(cache: &Path) -> PathBuf {
 }
 
 /// Include reader with glob support in the file name (`/etc/pacman.d/*.conf`).
+///
+/// A relative path is resolved against the directory of the config that names
+/// it, which is what pacman does; `fs::read_to_string` alone would resolve it
+/// against the process CWD. The refresh copy therefore lives next to the real
+/// pacman.conf (`refresh_dbs`) so relative includes keep working there too.
 pub fn read_include(p: &str) -> Option<String> {
+    read_include_from(Path::new("/"), p)
+}
+
+/// `read_include` with an explicit base directory for relative paths.
+pub fn read_include_from(base: &Path, p: &str) -> Option<String> {
+    let joined;
+    let p = if Path::new(p).is_absolute() {
+        p
+    } else {
+        joined = base.join(p);
+        joined.to_str()?
+    };
     if !p.contains(['*', '?']) {
         return fs::read_to_string(p).ok();
     }
@@ -462,12 +479,18 @@ pub fn run_sync(env: &Env, mut cli: Cli) -> u8 {
 fn refresh_dbs(env: &Env, cli: &Cli) -> Result<(), String> {
     let text = fs::read_to_string(&env.pacman_conf)
         .map_err(|e| format!("cannot read {}: {e}", env.pacman_conf.display()))?;
+    // The copy must sit in the same directory as the original: a relative
+    // `Include = mirrorlist.d/x.conf` resolves against the *including file's*
+    // directory in pacman, so a copy in /tmp would silently find nothing.
     let tmp = env
-        .cfg
-        .tmp_dir
-        .join(format!("pacz-pacman-{}.conf", std::process::id()));
-    write_private(&tmp, &strip_xfer(&text))
-        .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
+        .pacman_conf
+        .with_file_name(format!(".pacz-pacman-{}.conf", std::process::id()));
+    let base = tmp.parent().unwrap_or(Path::new("/"));
+    write_private(
+        &tmp,
+        &strip_xfer(&text, Some(&|p: &str| read_include_from(base, p))),
+    )
+    .map_err(|e| format!("cannot write {}: {e}", tmp.display()))?;
     let status = refresh_args(cli, &tmp.to_string_lossy()).and_then(|a| {
         Command::new(&env.cfg.pacman_bin)
             .args(a)
@@ -495,7 +518,7 @@ fn query(env: &Env, cli: &Cli) -> Result<Vec<Pkg>, String> {
     let stderr = String::from_utf8_lossy(&out.stderr);
     let mut has_error = false;
     for line in stderr.lines() {
-        let plain = strip_ansi(line);
+        let plain: &str = &strip_ansi(line);
         let t = plain.trim_start();
         if t.starts_with("error:") {
             has_error = true;
@@ -505,7 +528,7 @@ fn query(env: &Env, cli: &Cli) -> Result<Vec<Pkg>, String> {
     }
     if has_error || !out.status.success() {
         let mut msg = format!("pacman could not resolve the transaction ({})", out.status);
-        let text = strip_ansi(stderr.trim());
+        let text = strip_ansi(stderr.trim()).into_owned();
         if !text.is_empty() {
             msg.push('\n');
             msg.push_str(&text);
@@ -872,8 +895,10 @@ fn aur_step(env: &Env, cli: &Cli) -> bool {
             .collect();
         match select(env, "AUR updates", items) {
             None => {
+                // Declining the AUR step is not a failure: the repository upgrade
+                // already succeeded and paru was never run.
                 heading(env, "AUR updates skipped");
-                return false;
+                return true;
             }
             Some(ign) => merge(&mut ignore, ign),
         }
@@ -1053,6 +1078,18 @@ exit $rc
             "{}",
             pac[0]
         );
+        // The copy sits in the same directory as the real conf, so a relative
+        // `Include = mirrorlist.d/x.conf` resolves the way pacman resolves it.
+        let conf_path = pac[0]
+            .split_whitespace()
+            .skip_while(|a| *a != "--config")
+            .nth(1)
+            .expect("--config value");
+        assert_eq!(
+            Path::new(conf_path).parent(),
+            f.root.join("pacman.conf").parent(),
+            "the temporary conf must live in the original conf's directory"
+        );
         assert!(
             !pac[0].contains("/pacman.conf"),
             "the original conf (with XferCommand) is not used"
@@ -1062,6 +1099,21 @@ exit $rc
             "no second refresh"
         );
         assert_eq!(count(f.root.join("tmp")), 0);
+        let _ = fs::remove_dir_all(&f.root);
+    }
+
+    #[test]
+    fn sysroot_is_refused_before_pacman_runs() {
+        // pacz resolves its own cache/conf/staging paths, so a --sysroot
+        // transaction would download into the wrong root: refuse it (exit 2)
+        // with nothing executed at all.
+        let f = fixture("sysroot", &[]);
+        assert_eq!(run(&f, &["-Su", "--sysroot", "/mnt"]), 2);
+        assert!(
+            !f.root.join("pacman.log").exists(),
+            "no pacman process is started"
+        );
+        assert!(!f.root.join("aria2.log").exists());
         let _ = fs::remove_dir_all(&f.root);
     }
 
