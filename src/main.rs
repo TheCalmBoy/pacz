@@ -24,7 +24,7 @@ fn plan_cmd(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     };
     let arch = get("--arch").unwrap_or_else(|| env::consts::ARCH.to_string());
-    let (Ok(rows), Ok(conf)) = (fs::read_to_string(&rows), fs::read_to_string(&conf)) else {
+    let (Ok(rows), Ok(conf)) = (fs::read_to_string(rows), fs::read_to_string(conf)) else {
         eprintln!("pacz: cannot read input files");
         return ExitCode::from(1);
     };
