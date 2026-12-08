@@ -957,8 +957,15 @@ exit $rc
     }
 
     fn write_exe(path: &Path, body: &str) {
-        fs::write(path, body).unwrap();
-        fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+        // Write to a scratch name and rename into place. Writing the executable
+        // in place makes it briefly open for writing in this process, and a
+        // concurrent test's fork inherits that descriptor: the exec then fails
+        // with ETXTBSY ("Text file busy"). A rename never exposes the final
+        // path as a file being written.
+        let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+        fs::write(&tmp, body).unwrap();
+        fs::set_permissions(&tmp, fs::Permissions::from_mode(0o755)).unwrap();
+        fs::rename(&tmp, path).unwrap();
     }
 
     /// 150 tiny + 3 big packages, plus `extra` tiny ones.
