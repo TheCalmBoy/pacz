@@ -36,7 +36,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"; O="$RUNNER_TEMP/out"
           set +e
           cargo +1.74.0 build --all-targets --locked --color never > "$O/build-msrv.txt" 2>&1; echo "build-msrv=$?" >> "$O/status.txt"
-          cargo +1.74.0 clippy --all-targets --locked --color never -- -D warnings > "$O/clippy-msrv.txt" 2>&1; echo "clippy-msrv=$?" >> "$O/status.txt"
+          rustup component add --toolchain 1.74.0 clippy >> "$O/clippy-msrv.txt" 2>&1
+          cargo +1.74.0 clippy --all-targets --locked --color never -- -D warnings >> "$O/clippy-msrv.txt" 2>&1; echo "clippy-msrv=$?" >> "$O/status.txt"
           rustc +1.74.0 -V >> "$O/status.txt"; cargo +1.74.0 -V >> "$O/status.txt"
           echo "commit=$GITHUB_SHA" >> "$O/status.txt"
           cat "$O/status.txt"
