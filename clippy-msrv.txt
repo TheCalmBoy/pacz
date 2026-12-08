@@ -1,0 +1,4 @@
+info: downloading component clippy
+    Checking libc v0.2.191
+    Checking pacz v0.3.1 (/home/runner/work/pacz/pacz)
+    Finished dev [unoptimized + debuginfo] target(s) in 1.29s

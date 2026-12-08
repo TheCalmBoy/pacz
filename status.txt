@@ -1,0 +1,8 @@
+build=0
+test=0
+clippy=0
+build-msrv=0
+clippy-msrv=0
+rustc 1.74.0 (79e9716c9 2023-11-13)
+cargo 1.74.0 (ecb9851af 2023-10-18)
+commit=da9c416ca04574dc7a205bb9a47627c4b0f17554
